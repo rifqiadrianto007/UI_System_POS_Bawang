@@ -67,6 +67,10 @@ export interface StockCount {
   diff_kg: string; unit_cost_avg: number | null; loss_value: number; counted_at: string; notes: string | null
   status?: 'active' | 'cancelled'; cancelled_at?: string | null; cancelled_by_name?: string | null; cancel_reason?: string | null
 }
+export interface StockAddition {
+  id: number; product_id: number; product_name: string; batch_id: number; batch_code: string
+  weight_kg: string; added_at: string
+}
 
 // Kulak aktif; tidak memiliki workflow Draft/Final atau lot manual.
 export interface Supplier { id: number; name: string; phone: string | null; note: string | null }

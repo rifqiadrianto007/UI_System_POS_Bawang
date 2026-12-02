@@ -54,3 +54,4 @@ export default function Receipt58({ r, width = 58 }: { r: Receipt; width?: 58 | 
         </div>
     )
 }
+

@@ -1,17 +1,19 @@
 import { Fragment, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, ClipboardCheck, Package, ShoppingCart, Plus, Truck } from 'lucide-react'
+import { ChevronDown, ChevronRight, ClipboardCheck, Package, ShoppingCart, Plus, Truck, Pencil, Trash2 } from 'lucide-react'
 import ReasonModal from './ReasonModal'
 import StatCard from './StatCard'
 import StockCountModal from './StockCountModal'
 import StockAdditionModal from './StockAdditionModal'
+import Modal from './Modal'
 import { useToast } from './Toast'
 import { dateTime } from './TransactionDetailModal'
 import { refreshStock, usePurchases } from '../hooks/usePurchases'
 import { api } from '../lib/api'
 import { addDays, fmtLong, monthEnd, monthStart, todayWib } from '../lib/dates'
 import { formatKgStr, rupiah } from '../lib/format'
-import type { StockCount, StockReport, StockResponse } from '../lib/types'
+import type { StockAddition, StockCount, StockReport, StockResponse } from '../lib/types'
+import { gramsToKgString, parseKg } from '../lib/util'
 import { isPurchaseFinished, sortedPurchaseKg } from '../lib/purchaseProgress'
 
 const gramsOrZero = (value: unknown) => {
@@ -37,9 +39,16 @@ export default function StokTab() {
     const qc = useQueryClient()
     const toast = useToast()
     const [cancelling, setCancelling] = useState<StockCount | null>(null)
+    const [editingAddition, setEditingAddition] = useState<StockAddition | null>(null)
+    const [deletingAddition, setDeletingAddition] = useState<StockAddition | null>(null)
+    const [additionForm, setAdditionForm] = useState({ product_id: '', batch_id: '', weight: '', date: '' })
+    const [additionBusy, setAdditionBusy] = useState(false)
+    const [additionError, setAdditionError] = useState('')
     const today = useMemo(todayWib, [])
     const [period, setPeriod] = useState<'month' | 'lastmonth'>('month')
     const [open, setOpen] = useState<number | null>(null)
+    const [additionsOpen, setAdditionsOpen] = useState(true)
+    const [countsOpen, setCountsOpen] = useState(true)
     const [counting, setCounting] = useState<{ id: number; name: string; jenis: 'merah' | 'putih'; stockKg: string } | null>(null)
     const [adding, setAdding] = useState(false)
     const productBatches = useQuery({ queryKey: ['product-batches', open], enabled: open !== null, queryFn: () => api<unknown>(`/products/${open}/batches`) })
@@ -50,11 +59,13 @@ export default function StokTab() {
     const report = useQuery({ queryKey: ['stock-report', from, to], queryFn: () => api<{ data: StockReport }>(`/reports/stock?from=${from}&to=${to}`).then((r) => r.data) })
     const stock = useQuery({ queryKey: ['stock'], queryFn: () => api<StockResponse>('/stock') })
     const counts = useQuery({ queryKey: ['stock-counts'], queryFn: () => api<{ data: StockCount[] }>('/stock-counts').then((r) => r.data) })
+    const additions = useQuery({ queryKey: ['stock-additions'], queryFn: () => api<{ data: StockAddition[] }>('/stock-additions').then((r) => r.data) })
     const redPurchases = usePurchases('merah')
     const whitePurchases = usePurchases('putih')
     const purchases = [...(redPurchases.data ?? []), ...(whitePurchases.data ?? [])]
     const r = report.data
     const stockRows = Array.isArray(stock.data?.data) ? stock.data.data : []
+    const products = stockRows
     const stockTotals = stock.data?.totals
     const pendingGrams = purchases.reduce((sum, purchase) => sum + gramsOrZero(purchase.remaining_weight_kg), 0)
     // The stock report may lag or omit count losses. Reconcile it with active
@@ -107,6 +118,32 @@ export default function StokTab() {
         await Promise.all([refreshStock(qc), qc.invalidateQueries({ queryKey: ['stock-counts'] })])
         toast.success('Hitung ulang dibatalkan. Susut dikembalikan.')
         setCancelling(null)
+    }
+    function startEditAddition(row: StockAddition) {
+        setEditingAddition(row)
+        setAdditionForm({ product_id: String(row.product_id), batch_id: String(row.batch_id), weight: String(row.weight_kg), date: String(row.added_at ?? '').slice(0, 10) })
+        setAdditionError('')
+    }
+    async function updateAddition() {
+        const grams = parseKg(additionForm.weight)
+        if (!editingAddition || !grams) return
+        setAdditionBusy(true); setAdditionError('')
+        try {
+            await api(`/stock-additions/${editingAddition.id}`, { method: 'PUT', body: JSON.stringify({ product_id: Number(additionForm.product_id), batch_id: Number(additionForm.batch_id), weight_kg: gramsToKgString(grams), added_at: additionForm.date }) })
+            await Promise.all([refreshStock(qc), qc.invalidateQueries({ queryKey: ['stock-additions'] })])
+            toast.success('Riwayat tambah stok diperbarui.'); setEditingAddition(null)
+        } catch (e) { setAdditionError(e instanceof Error ? e.message : 'Gagal memperbarui riwayat.') }
+        finally { setAdditionBusy(false) }
+    }
+    async function deleteAddition() {
+        if (!deletingAddition) return
+        setAdditionBusy(true); setAdditionError('')
+        try {
+            await api(`/stock-additions/${deletingAddition.id}`, { method: 'DELETE' })
+            await Promise.all([refreshStock(qc), qc.invalidateQueries({ queryKey: ['stock-additions'] })])
+            toast.success('Riwayat tambah stok dihapus.'); setDeletingAddition(null)
+        } catch (e) { setAdditionError(e instanceof Error ? e.message : 'Gagal menghapus riwayat.') }
+        finally { setAdditionBusy(false) }
     }
 
     return (
@@ -193,7 +230,30 @@ export default function StokTab() {
             )}
 
             <section>
-                <h3 className="mb-2 text-sm font-bold">Riwayat hitung ulang</h3>
+                <button type="button" onClick={() => setAdditionsOpen((value) => !value)} aria-expanded={additionsOpen} className="mb-2 flex items-center gap-1 text-sm font-bold">
+                    {additionsOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}Riwayat tambah stok
+                </button>
+                {additionsOpen && <>
+                {additions.isPending ? <div className="h-16 animate-pulse rounded-xl bg-surface" /> : additions.isError ? (
+                    <div role="alert" className="rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm text-danger">{additions.error instanceof Error ? additions.error.message : 'Gagal memuat riwayat tambah stok.'}<button onClick={() => additions.refetch()} className="ml-2 font-semibold underline">Coba lagi</button></div>
+                ) : (additions.data ?? []).length === 0 ? <p className="rounded-xl bg-surface py-6 text-center text-sm text-ink-muted">Belum ada tambah stok.</p> : (
+                    <div className="overflow-x-auto rounded-xl border border-surface-border">
+                        <table className="w-full min-w-190 text-sm"><thead className="bg-surface text-left text-xs font-semibold"><tr><th className="px-4 py-2">Tanggal update</th><th className="px-4 py-2">Barang</th><th className="px-4 py-2">Batch kulak</th><th className="px-4 py-2 text-right">Berat ditambahkan</th><th className="px-4 py-2 text-center">Aksi</th></tr></thead>
+                            <tbody className="divide-y divide-surface-border">{[...(additions.data ?? [])].sort((a,b) => b.added_at.localeCompare(a.added_at) || b.id-a.id).map(row => <tr key={row.id}>
+                                <td className="px-4 py-2 whitespace-nowrap">{dateTime(row.added_at)}</td><td className="px-4 py-2">{row.product_name}</td><td className="px-4 py-2">{row.batch_code || `Kulak #${row.batch_id}`}</td><td className="px-4 py-2 text-right">{kg(row.weight_kg)}</td>
+                                <td className="px-4 py-2"><div className="flex justify-center gap-2"><button title="Ubah" aria-label="Ubah riwayat" onClick={() => startEditAddition(row)} className="rounded-lg border border-brand p-1.5 text-brand"><Pencil size={14}/></button><button title="Hapus" aria-label="Hapus riwayat" onClick={() => { setDeletingAddition(row); setAdditionError('') }} className="rounded-lg border border-danger p-1.5 text-danger"><Trash2 size={14}/></button></div></td>
+                            </tr>)}</tbody>
+                        </table>
+                    </div>
+                )}
+                </>}
+            </section>
+
+            <section>
+                <button type="button" onClick={() => setCountsOpen((value) => !value)} aria-expanded={countsOpen} className="mb-2 flex items-center gap-1 text-sm font-bold">
+                    {countsOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}Riwayat hitung ulang
+                </button>
+                {countsOpen && <>
                 {counts.isPending ? <div className="h-16 animate-pulse rounded-xl bg-surface" /> : (counts.data ?? []).length === 0 ? (
                     <p className="rounded-xl bg-surface py-6 text-center text-sm text-ink-muted">Belum ada hitung ulang.</p>
                 ) : (
@@ -221,12 +281,22 @@ export default function StokTab() {
                         </table>
                     </div>
                 )}
+                </>}
             </section>
 
             {cancelling && <ReasonModal title="Batalkan hitung ulang" confirmLabel="Batalkan" onConfirm={cancel} onClose={() => setCancelling(null)}
                 description={`Hitung ulang ${cancelling.product_name} (selisih ${kg(cancelling.diff_kg)}, ${rupiah(cancelling.loss_value)}) dibatalkan dan susutnya dikembalikan. Hanya hitung ulang terakhir untuk barang ini yang bisa dibatalkan.`} />}
             {counting && <StockCountModal product={counting} onClose={() => setCounting(null)} />}
             {adding && <StockAdditionModal onClose={() => setAdding(false)} />}
+            {editingAddition && <Modal title="Ubah riwayat tambah stok" onClose={() => !additionBusy && setEditingAddition(null)} footer={<div className="grid grid-cols-2 gap-2"><button onClick={() => setEditingAddition(null)} className="rounded-xl border border-brand py-3 font-semibold text-brand">Batal</button><button disabled={additionBusy || !additionForm.product_id || !additionForm.batch_id || !parseKg(additionForm.weight) || !additionForm.date} onClick={() => void updateAddition()} className="rounded-xl bg-brand py-3 font-semibold text-white disabled:opacity-40">Simpan</button></div>}>
+                <div className="space-y-3 text-sm"><label className="block">Tanggal update<input type="date" value={additionForm.date} onChange={e => setAdditionForm({...additionForm,date:e.target.value})} className="mt-1 w-full rounded-xl border border-surface-border px-4 py-2.5"/></label>
+                    <label className="block">Barang<select value={additionForm.product_id} onChange={e => setAdditionForm({...additionForm,product_id:e.target.value})} className="mt-1 w-full rounded-xl border border-surface-border px-4 py-2.5">{products.map(p => <option key={p.product_id} value={p.product_id}>{p.name}</option>)}</select></label>
+                    <label className="block">Batch kulak<select value={additionForm.batch_id} onChange={e => setAdditionForm({...additionForm,batch_id:e.target.value})} className="mt-1 w-full rounded-xl border border-surface-border px-4 py-2.5">{purchases.map(p => <option key={p.id} value={p.id}>{p.code || `Kulak #${p.id}`}</option>)}</select></label>
+                    <label className="block">Berat ditambahkan (kg)<input inputMode="decimal" value={additionForm.weight} onChange={e => setAdditionForm({...additionForm,weight:e.target.value})} className="mt-1 w-full rounded-xl border border-surface-border px-4 py-2.5"/></label>
+                    {additionError && <p role="alert" className="text-danger">{additionError}</p>}
+                </div>
+            </Modal>}
+            {deletingAddition && <Modal title="Hapus riwayat tambah stok?" onClose={() => !additionBusy && setDeletingAddition(null)} footer={<div className="grid grid-cols-2 gap-2"><button onClick={() => setDeletingAddition(null)} className="rounded-xl border border-brand py-3 font-semibold text-brand">Batal</button><button disabled={additionBusy} onClick={() => void deleteAddition()} className="rounded-xl bg-danger py-3 font-semibold text-white">Hapus</button></div>}><p className="text-sm">Data {deletingAddition.product_name}, batch {deletingAddition.batch_code || `#${deletingAddition.batch_id}`} sebanyak {kg(deletingAddition.weight_kg)} akan dihapus dan stok terkait perlu dikoreksi.</p>{additionError && <p role="alert" className="mt-3 text-sm text-danger">{additionError}</p>}</Modal>}
         </div>
     )
 }
