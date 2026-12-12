@@ -4,7 +4,7 @@ import { AlertTriangle, Ban, Banknote, CalendarDays, ChevronLeft, ChevronRight, 
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { addDays, diffDays, fmtLong, monthEnd, monthStart, todayWib } from '../lib/dates'
-import { rupiah } from '../lib/format'
+import { formatKgStr, rupiah } from '../lib/format'
 import { useDebounced } from '../lib/util'
 import { useReceiptPrint } from '../hooks/useReceiptPrint'
 import { useVoidTx } from '../hooks/useVoidTx'
@@ -61,6 +61,8 @@ export default function RiwayatPage() {
   })
   const d = list.data
   const s = d?.summary
+  // Berat dari ringkasan server (seluruh periode, tanpa void); disembunyikan bila backend belum mengirimnya.
+  const weightKg = Number.isFinite(parseFloat(String(s?.total_weight_kg))) ? `${formatKgStr(String(s?.total_weight_kg))} kg` : undefined
   const dim = list.isPlaceholderData
   const rows = d?.data ?? []
   const from = rows.length ? (d!.meta.current_page - 1) * d!.meta.per_page + 1 : 0
@@ -86,7 +88,7 @@ export default function RiwayatPage() {
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard icon={ShoppingCart} label="Total transaksi" value={s ? String(s.transactions_count) : '...'} dim={dim}
           note={s && s.voided_count > 0 ? `${s.voided_count} dibatalkan` : undefined} />
-        <StatCard icon={Banknote} label="Total penjualan" value={s ? rupiah(s.subtotal_sum) : '...'} dim={dim} />
+        <StatCard icon={Banknote} label="Total penjualan" value={s ? rupiah(s.subtotal_sum) : '...'} dim={dim} note={weightKg} />
         <StatCard icon={Tag} label="Total diskon" value={s ? rupiah(s.discount_sum) : '...'} dim={dim} />
         <StatCard icon={Wallet} label="Total pembayaran" value={s ? rupiah(s.total_sum) : '...'} dim={dim} />
       </div>
@@ -141,7 +143,7 @@ export default function RiwayatPage() {
             <table className="w-full text-sm">
               <thead className="bg-surface text-left text-xs font-semibold">
                 <tr>
-                  <th className="px-4 py-3">No. Transaksi</th><th className="px-4 py-3">Tanggal/Jam</th><th className="px-4 py-3">Kasir</th>
+                  <th className="px-4 py-3">No. Transaksi</th><th className="px-4 py-3">Tanggal/Jam</th>
                   <th className="px-4 py-3 text-right">Total item</th><th className="px-4 py-3 text-right">Total pembayaran</th>
                   <th className="px-4 py-3">Metode bayar</th><th className="px-4 py-3 text-center">Status</th><th className="px-4 py-3 text-center">Aksi</th>
                 </tr>
@@ -151,7 +153,6 @@ export default function RiwayatPage() {
                   <tr key={r.id} className="hover:bg-surface/40">
                     <td className="px-4 py-3 font-medium whitespace-nowrap">{r.invoice_no}{shortfall(r)}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{dateTime(r.occurred_at)}</td>
-                    <td className="px-4 py-3">{r.cashier_name}</td>
                     <td className="px-4 py-3 text-right">{r.items_count}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <span className={r.status !== 'completed' ? 'text-ink-muted line-through' : 'font-semibold'}>{rupiah(r.total)}</span>
