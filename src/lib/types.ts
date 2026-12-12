@@ -20,7 +20,7 @@ export interface TxRow {
   payment_method: Method; status: TxStatus; customer_name: string | null
   has_shortfall?: boolean // hanya untuk owner: HPP belum lengkap karena stok sistem kurang saat dijual
 }
-export interface TxSummary { transactions_count: number; voided_count: number; subtotal_sum: number; discount_sum: number; total_sum: number }
+export interface TxSummary { transactions_count: number; voided_count: number; subtotal_sum: number; discount_sum: number; total_sum: number; total_weight_kg?: string | number }
 export interface TxList { data: TxRow[]; meta: { total: number; current_page: number; last_page: number; per_page: number }; summary: TxSummary }
 export interface TxDetail {
   id: number; invoice_no: string; cashier_name: string; customer_category: Category; customer_name: string | null

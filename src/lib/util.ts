@@ -37,3 +37,6 @@ export function parseKgZero(s: string): number | null {
   const v = parseFloat(s.replace(',', '.'))
   return Number.isFinite(v) && v >= 0 && v <= 100000 ? Math.round(v * 1000) : null
 }
+
+// Barang nonaktif selalu di bawah; urutan lain dipertahankan (sort stabil).
+export const activeFirst = <T extends { is_active: boolean }>(xs: T[]) => [...xs].sort((a, b) => Number(b.is_active) - Number(a.is_active))

@@ -17,7 +17,7 @@ import { isBluetoothPreferred, normalizeSettings } from "./printerService";
 const store: StoreInfo = {
   name: "FAUNA BAWANG",
   address: "Pasar Buah Gebang",
-  hours: "05.30-12.00 dan 16.00-21.00",
+  hours: "06.00 - 21.00",
 };
 
 const sample: ReceiptData = {

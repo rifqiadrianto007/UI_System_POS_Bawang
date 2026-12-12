@@ -65,15 +65,11 @@ export default function PaymentModal({ subtotal, method, busy, error, quoteFinal
           {discount > 0 && <AlertTriangle className="mx-auto mb-1 text-danger" />}
           <p className="text-sm text-ink-muted">Diskon yang akan dicatat</p>
           <p className="text-3xl font-extrabold text-danger">{rupiah(discount)}</p>
-          <p className="text-sm">Nilai diskon dari quote server</p>
         </div>
         <div className="mt-3 space-y-1 text-sm">
           <div className="flex justify-between"><span className="text-ink-muted">Harga normal</span><span>{rupiah(subtotal)}</span></div>
           <div className="flex justify-between font-bold"><span>Total disepakati</span><span>{rupiah(total)}</span></div>
-          {cash && <div className="flex justify-between"><span className="text-ink-muted">Jumlah bayar</span><span>{rupiah(paid)}</span></div>}
-          {cash && <p className="text-xs text-ink-muted">Kembalian ditampilkan dari respons transaksi setelah disimpan.</p>}
         </div>
-        {discount > 0 && <p className="mt-3 text-sm text-danger">Pastikan total dan diskon yang disepakati sudah benar, transaksi yang tersimpan hanya bisa dibatalkan oleh owner.</p>}
         {error && <p role="alert" className="mt-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p>}
       </Modal>
     )
