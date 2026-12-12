@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, History, Pencil, Plus, Power, Search } from 'lucide-react'
+import { History, Pencil, Plus, Power, Search } from 'lucide-react'
 import PriceHistoryModal from './PriceHistoryModal'
 import ProductFormModal from './ProductFormModal'
 import { useToast } from './Toast'
@@ -23,7 +23,6 @@ export default function KatalogTab() {
   const q = useQuery({ queryKey: ['products-admin'], queryFn: () => api<{ data: ProductAdmin[] }>('/products').then((r) => r.data) })
   const all = q.data ?? []
   const rows = all.filter((p) => (p.name ?? '').toLowerCase().includes(search.trim().toLowerCase()) && (filter === 'all' || (filter === 'active') === p.is_active))
-  const minus = all.filter((p) => parseFloat(p.stock_kg) < 0)
 
   async function toggle(p: ProductAdmin) {
     const next = !p.is_active
@@ -41,13 +40,6 @@ export default function KatalogTab() {
       <div className="flex justify-end">
         <button onClick={() => setEditing('new')} className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"><Plus size={18} /> Tambah Barang</button>
       </div>
-
-      {minus.length > 0 && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
-          <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-          <p><b>{minus.length} barang stoknya minus</b> ({minus.map((p) => p.name).join(', ')}). Ada penjualan melebihi stok sistem. Catat kulak dan sortir barang itu agar stok dan HPP benar.</p>
-        </div>
-      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-1 rounded-xl border border-surface-border p-1">
