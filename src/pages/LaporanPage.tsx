@@ -13,7 +13,7 @@ const PRESETS: { id: Preset; label: string }[] = [
     { id: 'today', label: 'Hari ini' }, { id: '7d', label: '7 hari' }, { id: 'month', label: 'Bulan ini' },
     { id: 'lastmonth', label: 'Bulan lalu' }, { id: 'custom', label: 'Kustom' },
 ]
-const TABS = [{ id: 'income', label: 'Pendapatan' }, { id: 'spending', label: 'Pengeluaran' }, { id: 'compare', label: 'Perbandingan' }] as const
+const TABS = [{ id: 'income', label: 'Pendapatan' }, { id: 'spending', label: 'Pengeluaran' }, { id: 'compare', label: 'Perbandingan' }, { id: 'profit', label: 'Laba' }] as const
 type Tab = (typeof TABS)[number]['id']
 // Warna grafik: maroon + turunan dari beige/hitam (di luar 4 warna client, disetujui).
 const C = { income: '#5C0707', ops: '#C69C6D', kulak: '#8C5A3C', profit: '#000000', grid: '#E6D6C2' }
@@ -70,7 +70,7 @@ export default function LaporanPage() {
         const byDate = new Map((Array.isArray(f.daily) ? f.daily : []).map((d) => [d.date, d]))
         return eachDay(from, to).map((date) => {
             const d = { ...ZERO, ...(byDate.get(date) ?? {}) }
-            return { ...d, date, label: fmtShort(date), spending: d.operating_expenses + d.purchases_total }
+            return { ...d, date, label: fmtShort(date), spending: d.operating_expenses + d.purchases_total, profit: Number(d.net_sales) - Number(d.cogs) - Number(d.operating_expenses) }
         })
     }, [f, from, to, rangeError])
 
@@ -168,7 +168,7 @@ export default function LaporanPage() {
                             className={`shrink-0 rounded-lg px-4 py-1.5 text-sm font-semibold ${tab === t.id ? 'bg-brand text-white' : 'border border-surface-border text-ink-muted'}`}>{t.label}</button>
                     ))}
                 </div>
-                <h3 className="mb-2 text-sm font-bold">{tab === 'income' ? 'Pendapatan Harian' : tab === 'spending' ? 'Pengeluaran Harian' : 'Pendapatan, Pengeluaran, dan Laba Bersih'}</h3>
+                <h3 className="mb-2 text-sm font-bold">{tab === 'income' ? 'Pendapatan Harian' : tab === 'spending' ? 'Pengeluaran Harian' : tab === 'profit' ? 'Laba Harian' : 'Pendapatan, Pengeluaran, dan Laba Bersih'}</h3>
                 {!f ? <div className={`${chartBox} animate-pulse rounded-xl bg-surface`} /> : !hasSeries ? (
                     <p className={`${chartBox} grid place-items-center text-sm text-ink-muted`}>Belum ada data pada periode ini.</p>
                 ) : (
@@ -184,6 +184,14 @@ export default function LaporanPage() {
                                     <Bar dataKey="operating_expenses" name="Operasional" stackId="s" fill={C.ops} />
                                     <Bar dataKey="purchases_total" name="Kulak" stackId="s" fill={C.kulak} />
                                 </BarChart>
+                            ) : tab === 'profit' ? (
+                                <LineChart data={series}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke={C.grid} />
+                                    <XAxis dataKey="label" {...axis} minTickGap={24} />
+                                    <YAxis {...axis} tickFormatter={compactRp} width={52} domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]} />
+                                    <Tooltip {...tip} formatter={(v) => rupiahSigned(Number(v))} />
+                                    <Line type="monotone" dataKey="profit" name="Laba" stroke={C.income} strokeWidth={2} dot={series.length <= 31} />
+                                </LineChart>
                             ) : (
                                 <LineChart data={series}>
                                     <CartesianGrid strokeDasharray="3 3" stroke={C.grid} />
