@@ -7,6 +7,7 @@ import { useToast } from './Toast'
 import { api } from '../lib/api'
 import { formatKgStr, rupiah } from '../lib/format'
 import type { ProductAdmin } from '../lib/types'
+import { activeFirst } from '../lib/util'
 
 type Filter = 'all' | 'active' | 'inactive'
 const FILTERS: { id: Filter; label: string }[] = [{ id: 'all', label: 'Semua' }]
@@ -22,7 +23,7 @@ export default function KatalogTab() {
 
   const q = useQuery({ queryKey: ['products-admin'], queryFn: () => api<{ data: ProductAdmin[] }>('/products').then((r) => r.data) })
   const all = q.data ?? []
-  const rows = all.filter((p) => (p.name ?? '').toLowerCase().includes(search.trim().toLowerCase()) && (filter === 'all' || (filter === 'active') === p.is_active))
+  const rows = activeFirst(all).filter((p) => (p.name ?? '').toLowerCase().includes(search.trim().toLowerCase()) && (filter === 'all' || (filter === 'active') === p.is_active))
 
   async function toggle(p: ProductAdmin) {
     const next = !p.is_active

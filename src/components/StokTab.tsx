@@ -13,7 +13,7 @@ import { api } from '../lib/api'
 import { addDays, fmtLong, monthEnd, monthStart, todayWib } from '../lib/dates'
 import { formatKgStr, rupiah } from '../lib/format'
 import type { StockAddition, StockCount, StockReport, StockResponse } from '../lib/types'
-import { gramsToKgString, parseKg } from '../lib/util'
+import { activeFirst, gramsToKgString, parseKg } from '../lib/util'
 import { isPurchaseFinished, sortedPurchaseKg } from '../lib/purchaseProgress'
 
 const gramsOrZero = (value: unknown) => {
@@ -183,7 +183,7 @@ export default function StokTab() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-surface-border">
-                            {(Array.isArray(r.products) ? r.products : []).map((p) => {
+                            {activeFirst(Array.isArray(r.products) ? r.products : []).map((p) => {
                                 const stockRow = stockRows.find((s) => s.product_id === p.product_id)
                                 const stockValue = stockRow?.stock_kg ?? p.stock_kg
                                 const neg = numericKg(stockValue) < 0
