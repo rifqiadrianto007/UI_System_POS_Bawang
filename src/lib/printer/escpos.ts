@@ -8,6 +8,8 @@
 // dipakai bila useSmallFont dinyalakan, dan jangan dinyalakan sebelum diuji di printer.
 // Isi dan urutan baris sengaja sama dengan components/Receipt58.tsx.
 
+import { formatKg, toGrams } from "../weight";
+
 export interface StoreInfo {
   name: string;
   address: string;
@@ -84,10 +86,9 @@ export function formatRupiah(n: number): string {
   return (v < 0 ? "-" : "") + "Rp " + digits;
 }
 
-// Sama dengan parseFloat di Receipt58: "2.000" menjadi "2", "0.250" menjadi "0.25".
+// Sama dengan formatKgStr di Receipt58: "2.000" menjadi "2", "0.250" menjadi "0,25".
 export function formatWeight(w: string | number): string {
-  const n = typeof w === "number" ? w : parseFloat(w);
-  return Number.isFinite(n) && n > 0 ? String(n) : "0";
+  return formatKg(Math.max(0, toGrams(w)));
 }
 
 // Memecah teks per kata supaya nama produk tidak terpotong. Kata yang lebih panjang

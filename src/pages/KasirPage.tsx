@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Download, Package, Plus, Printer, Search, ShoppingCart } from 'lucide-react'
 import { api, ApiError } from '../lib/api'
-import { formatKgStr, rupiah } from '../lib/format'
-import { gramsToKgString, kgStringToGrams, uuid, useDebounced, useMediaQuery } from '../lib/util'
+import { rupiah } from '../lib/format'
+import { formatKgStr, gramsToKgString, toGrams } from '../lib/weight'
+import { uuid, useDebounced, useMediaQuery } from '../lib/util'
 import type { CartLine, Category, Method, Product, Quote, Receipt } from '../lib/types'
 import CartPanel from '../components/CartPanel'
 import Modal from '../components/Modal'
@@ -73,7 +74,7 @@ export default function KasirPage() {
   const insufficient = new Set((checkQ.data ?? []).filter((i) => i.insufficient).map((i) => i.product_id))
   const quoteError = quoteQ.isError ? (quoteQ.error instanceof Error ? quoteQ.error.message : 'Gagal menghitung harga.') : null
   const ready = lines.length > 0 && key === liveKey && (quote?.subtotal ?? 0) > 0 && !quoteQ.isFetching && !quoteQ.isError && !!quote &&
-    lines.every((l) => quote.items.some((i) => i.product_id === l.product.id && kgStringToGrams(i.weight_kg) === l.grams))
+    lines.every((l) => quote.items.some((i) => i.product_id === l.product.id && toGrams(i.weight_kg) === l.grams))
 
   const add = (p: Product, g: number) => {
     setLines((ls) => ls.some((l) => l.product.id === p.id)

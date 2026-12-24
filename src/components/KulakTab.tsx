@@ -5,12 +5,13 @@ import PurchaseDetailModal from './PurchaseDetailModal'
 import PurchaseFormModal from './PurchaseFormModal'
 import SupplierModal from './SupplierModal'
 import { usePurchases } from '../hooks/usePurchases'
-import { formatKgStr, rupiah } from '../lib/format'
+import { rupiah } from '../lib/format'
+import { formatKg, toGrams } from '../lib/weight'
 import { api } from '../lib/api'
 import Modal from './Modal'
 import { useToast } from './Toast'
 import { refreshStock } from '../hooks/usePurchases'
-import { isPurchaseFinished, remainingPurchaseKg, sortedPurchaseKg } from '../lib/purchaseProgress'
+import { isPurchaseFinished, remainingPurchaseGrams, sortedPurchaseGrams } from '../lib/purchaseProgress'
 import type { Purchase } from '../lib/types'
 
 export default function KulakTab() {
@@ -23,7 +24,7 @@ export default function KulakTab() {
   const qc=useQueryClient(), toast=useToast()
   async function finish(){ if(!finishing)return;setFinishBusy(true);try{await api(`/purchases/${finishing.id}/finish-sorting`,{method:'POST'});await refreshStock(qc);toast.success('Batch selesai disortir.');setFinishing(null)}catch(e){toast.error(e instanceof Error?e.message:'Gagal menyelesaikan batch.')}finally{setFinishBusy(false)} }
   const rows = q.data ?? []
-  const safeKg = (value: unknown) => formatKgStr(String(Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0))
+  const safeKg = (value: unknown) => formatKg(Math.max(0, toGrams(value)))
 
   return (
     <div className="space-y-4">
@@ -58,8 +59,8 @@ export default function KulakTab() {
                   <td className="px-4 py-3">{p.supplier?.name ?? '-'}</td>
                   <td className="px-4 py-3 capitalize">{p.jenis || '-'}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">{safeKg(p.gross_weight_kg)} kg</td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">{safeKg(sortedPurchaseKg(p))} kg</td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">{safeKg(remainingPurchaseKg(p))} kg</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">{formatKg(sortedPurchaseGrams(p))} kg</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">{formatKg(remainingPurchaseGrams(p))} kg</td>
                   <td className="px-4 py-3 whitespace-nowrap">{isPurchaseFinished(p) ? <span className="rounded-full bg-surface px-2 py-1 text-xs font-semibold text-brand">Selesai disortir</span> : <span className="rounded-full border border-brand px-2 py-1 text-xs font-semibold text-brand">Belum disortir</span>}</td>
                   <td className="px-4 py-3 text-brand">{!isPurchaseFinished(p) && <button title="Selesai disortir" aria-label="Selesai disortir" onClick={e=>{e.stopPropagation();setFinishing(p)}} className="rounded-lg p-2 hover:bg-surface"><Check size={18}/></button>}<ChevronRight className="inline" size={18} /></td>
                 </tr>

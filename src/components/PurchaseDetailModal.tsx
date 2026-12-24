@@ -2,15 +2,13 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import Modal from './Modal'
 import { api } from '../lib/api'
 import { fmtLong } from '../lib/dates'
-import { formatKgStr, rupiah } from '../lib/format'
+import { rupiah } from '../lib/format'
+import { formatKg, toGrams } from '../lib/weight'
 import type { Purchase } from '../lib/types'
-import { isPurchaseFinished, purchaseSortPercentage, remainingPurchaseKg, sortedPurchaseKg } from '../lib/purchaseProgress'
+import { isPurchaseFinished, purchaseSortPercentage, remainingPurchaseGrams, sortedPurchaseGrams } from '../lib/purchaseProgress'
 import { useProductsAdmin } from '../hooks/usePurchases'
 
-const kg = (value: unknown) => {
-  const n = Number.parseFloat(String(value ?? ''))
-  return `${formatKgStr(Number.isFinite(n) ? String(Math.max(0, n)) : '0')} kg`
-}
+const kg = (value: unknown) => `${formatKg(Math.max(0, toGrams(value)))} kg`
 
 function rowsFrom(payload: unknown): Record<string, unknown>[] {
   if (!payload || typeof payload !== 'object') return []
@@ -73,7 +71,7 @@ export default function PurchaseDetailModal({ purchase, onClose, onEdit }: { pur
           {current.notes && <Info label="Catatan">{current.notes}</Info>}
         </div>
         <div>
-          <div className="mb-1 flex justify-between text-xs"><span>Tersortir/display {kg(sortedPurchaseKg(current))} dari {kg(current.gross_weight_kg)} ({sorted.toFixed(0)}%)</span><span className="text-ink-muted">Sisa {kg(remainingPurchaseKg(current))}</span></div>
+          <div className="mb-1 flex justify-between text-xs"><span>Tersortir/display {formatKg(sortedPurchaseGrams(current))} kg dari {kg(current.gross_weight_kg)} ({sorted.toFixed(0)}%)</span><span className="text-ink-muted">Sisa {formatKg(remainingPurchaseGrams(current))} kg</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-surface"><div className="h-full bg-brand" style={{ width: `${Math.min(100, Math.max(0, sorted))}%` }} /></div>
         </div>
         <section>

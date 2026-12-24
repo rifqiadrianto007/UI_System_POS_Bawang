@@ -11,25 +11,14 @@ import { dateTime } from './TransactionDetailModal'
 import { refreshStock, usePurchases } from '../hooks/usePurchases'
 import { api } from '../lib/api'
 import { addDays, fmtLong, monthEnd, monthStart, todayWib } from '../lib/dates'
-import { formatKgStr, rupiah } from '../lib/format'
+import { rupiah } from '../lib/format'
 import type { StockAddition, StockCount, StockReport, StockResponse } from '../lib/types'
-import { activeFirst, gramsToKgString, parseKg } from '../lib/util'
-import { isPurchaseFinished, sortedPurchaseKg } from '../lib/purchaseProgress'
+import { activeFirst } from '../lib/util'
+import { formatKg, formatKgStr, gramsToKgString, parseKg, toGrams } from '../lib/weight'
+import { isPurchaseFinished, sortedPurchaseGrams } from '../lib/purchaseProgress'
 
-const gramsOrZero = (value: unknown) => {
-    const n = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
-    return Number.isFinite(n) ? Math.max(0, Math.round(n * 1000)) : 0
-}
-const kg = (s: unknown) => `${formatKgStr(String(gramsOrZero(s) / 1000))} kg`
-const signedKg = (value: unknown) => {
-    const n = numericKg(value)
-    const grams = Math.round(Math.abs(n) * 1000)
-    return `${n < 0 ? '-' : ''}${formatKgStr(String(grams / 1000))} kg`
-}
-const numericKg = (value: unknown) => {
-    const n = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
-    return Number.isFinite(n) ? n : 0
-}
+const gramsOrZero = (value: unknown) => Math.max(0, toGrams(value))
+const kg = (s: unknown) => `${formatKg(gramsOrZero(s))} kg`
 const normalizeJenis = (value: unknown): 'merah' | 'putih' | null => {
     const jenis = String(value ?? '').trim().toLowerCase()
     return jenis === 'merah' || jenis === 'putih' ? jenis : null
@@ -70,23 +59,23 @@ export default function StokTab() {
     const pendingGrams = purchases.reduce((sum, purchase) => sum + gramsOrZero(purchase.remaining_weight_kg), 0)
     // The stock report may lag or omit count losses. Reconcile it with active
     // recount rows so shrink is visible immediately after a successful count.
-    const countShrinkByProduct = new Map<number, { kg: number; value: number }>()
+    const countShrinkByProduct = new Map<number, { grams: number; value: number }>()
     ;(counts.data ?? []).filter((c) => c.status !== 'cancelled').forEach((c) => {
-        const lostKg = Math.max(0, numericKg(c.system_weight_kg) - numericKg(c.counted_weight_kg))
-        if (lostKg <= 0) return
-        const current = countShrinkByProduct.get(c.product_id) ?? { kg: 0, value: 0 }
-        countShrinkByProduct.set(c.product_id, { kg: current.kg + lostKg, value: current.value + Math.max(0, Number(c.loss_value) || 0) })
+        const lostGrams = Math.max(0, toGrams(c.system_weight_kg) - toGrams(c.counted_weight_kg))
+        if (lostGrams <= 0) return
+        const current = countShrinkByProduct.get(c.product_id) ?? { grams: 0, value: 0 }
+        countShrinkByProduct.set(c.product_id, { grams: current.grams + lostGrams, value: current.value + Math.max(0, Number(c.loss_value) || 0) })
     })
     const reportProducts = Array.isArray(r?.products) ? r.products : []
     const productShrink = reportProducts.map((p) => {
-        const fromCounts = countShrinkByProduct.get(p.product_id) ?? { kg: 0, value: 0 }
+        const fromCounts = countShrinkByProduct.get(p.product_id) ?? { grams: 0, value: 0 }
         return {
             productId: p.product_id,
-            kg: Math.max(numericKg(p.display_shrink_kg), fromCounts.kg),
+            grams: Math.max(toGrams(p.display_shrink_kg), fromCounts.grams),
             value: Math.max(Number(p.display_shrink_value) || 0, fromCounts.value),
         }
     })
-    const displayedTotalShrinkKg = Math.max(numericKg(r?.display_shrink_kg ?? r?.shrink_kg), productShrink.reduce((sum, p) => sum + p.kg, 0))
+    const displayedTotalShrinkGrams = Math.max(toGrams(r?.display_shrink_kg ?? r?.shrink_kg), productShrink.reduce((sum, p) => sum + p.grams, 0))
     const displayedTotalShrinkValue = Math.max(Number(r?.display_shrink_value ?? r?.shrink_value) || 0, productShrink.reduce((sum, p) => sum + p.value, 0))
     const completedPurchaseShrink = purchases
         .filter((purchase) => {
@@ -94,17 +83,18 @@ export default function StokTab() {
             return isPurchaseFinished(purchase) && date >= from && date <= to
         })
         .reduce((sum, purchase) => {
-            const gross = numericKg(purchase.gross_weight_kg)
+            const gross = toGrams(purchase.gross_weight_kg)
+            const sorted = sortedPurchaseGrams(purchase)
             const explicitShrink = Number.parseFloat(String(purchase.cleaning_shrink_kg ?? ''))
-            const shrinkKg = Number.isFinite(explicitShrink)
-                ? Math.max(0, explicitShrink)
-                : Math.max(0, numericKg(purchase.remaining_weight_kg), sortedPurchaseKg(purchase) > 0 ? gross - sortedPurchaseKg(purchase) : 0)
+            const shrinkGrams = Number.isFinite(explicitShrink)
+                ? gramsOrZero(explicitShrink)
+                : Math.max(0, toGrams(purchase.remaining_weight_kg), sorted > 0 ? gross - sorted : 0)
             const explicitValue = Number(purchase.cleaning_loss_value)
             const shrinkValue = Number.isFinite(explicitValue) && explicitValue > 0
                 ? explicitValue
-                : shrinkKg * Math.max(0, Number(purchase.price_per_kg) || 0)
-            return { kg: sum.kg + shrinkKg, value: sum.value + shrinkValue }
-        }, { kg: 0, value: 0 })
+                : (shrinkGrams / 1000) * Math.max(0, Number(purchase.price_per_kg) || 0)
+            return { grams: sum.grams + shrinkGrams, value: sum.value + shrinkValue }
+        }, { grams: 0, value: 0 })
     // Hanya hitung ulang aktif TERBARU per barang yang bisa dibatalkan (aturan backend; yang lain ditolak 409).
     const latestActive = new Set<number>()
     const seen = new Set<string>()
@@ -121,7 +111,7 @@ export default function StokTab() {
     }
     function startEditAddition(row: StockAddition) {
         setEditingAddition(row)
-        setAdditionForm({ product_id: String(row.product_id), batch_id: String(row.batch_id), weight: String(row.weight_kg), date: String(row.added_at ?? '').slice(0, 10) })
+        setAdditionForm({ product_id: String(row.product_id), batch_id: String(row.batch_id), weight: formatKgStr(row.weight_kg), date: String(row.added_at ?? '').slice(0, 10) })
         setAdditionError('')
     }
     async function updateAddition() {
@@ -168,7 +158,7 @@ export default function StokTab() {
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                 <StatCard icon={Package} label="Stok display" value={kg(stockTotals?.display_kg)} />
                 <StatCard icon={Truck} label="Belum disortir" value={kg(stockTotals?.unsorted_kg ?? pendingGrams / 1000)} />
-                <StatCard icon={Package} label="Total susut" value={kg(displayedTotalShrinkKg + completedPurchaseShrink.kg)} note={rupiah(displayedTotalShrinkValue + completedPurchaseShrink.value)} />
+                <StatCard icon={Package} label="Total susut" value={`${formatKg(displayedTotalShrinkGrams + completedPurchaseShrink.grams)} kg`} note={rupiah(displayedTotalShrinkValue + completedPurchaseShrink.value)} />
                 <StatCard icon={ShoppingCart} label="Terjual" value={kg(r?.sold_kg)} />
             </div>
 
@@ -186,7 +176,7 @@ export default function StokTab() {
                             {activeFirst(Array.isArray(r.products) ? r.products : []).map((p) => {
                                 const stockRow = stockRows.find((s) => s.product_id === p.product_id)
                                 const stockValue = stockRow?.stock_kg ?? p.stock_kg
-                                const neg = numericKg(stockValue) < 0
+                                const neg = toGrams(stockValue) < 0
                                 const isOpen = open === p.product_id
                                 return (
                                     <Fragment key={p.product_id}>
@@ -197,12 +187,12 @@ export default function StokTab() {
                                                 </button>
                                                 {neg && <p className="ml-5 text-[11px] font-semibold text-danger">Peringatan: stok sistem kurang</p>}
                                             </td>
-                                            <td className={`px-4 py-3 text-right whitespace-nowrap ${neg ? 'font-bold text-danger' : ''}`}>{neg ? `${formatKgStr(String(numericKg(stockValue)))} kg` : kg(stockValue)}</td>
+                                            <td className={`px-4 py-3 text-right whitespace-nowrap ${neg ? 'font-bold text-danger' : ''}`}>{formatKgStr(stockValue)} kg</td>
                                             <td className="px-4 py-3 text-right whitespace-nowrap">{rupiah(p.stock_value)}</td>
                                             <td className="px-4 py-3 text-right whitespace-nowrap">{kg(p.sold_kg)}</td>
                                             {(() => {
                                                 const shrink = productShrink.find((item) => item.productId === p.product_id)
-                                                return <td className="px-4 py-3 text-right whitespace-nowrap">{kg(shrink?.kg ?? p.display_shrink_kg)}{(shrink?.value ?? p.display_shrink_value) > 0 ? <span className="block text-[11px] text-ink-muted">{rupiah(shrink?.value ?? p.display_shrink_value)}</span> : null}</td>
+                                                return <td className="px-4 py-3 text-right whitespace-nowrap">{formatKg(shrink?.grams ?? gramsOrZero(p.display_shrink_kg))} kg{(shrink?.value ?? p.display_shrink_value) > 0 ? <span className="block text-[11px] text-ink-muted">{rupiah(shrink?.value ?? p.display_shrink_value)}</span> : null}</td>
                                             })()}
                                             <td className="px-4 py-3 whitespace-nowrap text-xs">{p.last_count_date ? fmtLong(p.last_count_date.slice(0, 10)) : 'Belum pernah'}</td>
                                             <td className="px-4 py-3 text-center">
@@ -269,8 +259,8 @@ export default function StokTab() {
                                         {(() => {
                                             // Some API responses return diff_kg as an absolute/zero value for
                                             // losses. Derive the signed difference from the recorded weights.
-                                            const difference = numericKg(c.counted_weight_kg) - numericKg(c.system_weight_kg)
-                                            return <td className={`px-4 py-2 text-right ${off ? 'line-through' : difference < 0 ? 'font-semibold text-danger' : ''}`}>{signedKg(difference)}</td>
+                                            const difference = toGrams(c.counted_weight_kg) - toGrams(c.system_weight_kg)
+                                            return <td className={`px-4 py-2 text-right ${off ? 'line-through' : difference < 0 ? 'font-semibold text-danger' : ''}`}>{formatKg(difference)} kg</td>
                                         })()}
                                         <td className={`px-4 py-2 text-right ${off ? 'line-through' : ''}`}>{rupiah(c.loss_value)}</td>
                                         <td className="px-4 py-2 whitespace-nowrap text-xs">{off ? <span title={c.cancel_reason ?? ''}>Dibatalkan{c.cancel_reason ? ` (${c.cancel_reason})` : ''}</span> : 'Aktif'}</td>
