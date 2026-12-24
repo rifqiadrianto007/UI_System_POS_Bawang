@@ -5,9 +5,9 @@ import Modal from './Modal'
 import { useToast } from './Toast'
 import { api } from '../lib/api'
 import { formErrors } from '../lib/errors'
-import { gramsToKgString, parseKgZero } from '../lib/util'
+import { formatKgStr, gramsToKgString, parseKgZero } from '../lib/weight'
 import { todayWib } from '../lib/dates'
-import { formatKgStr, rupiah } from '../lib/format'
+import { rupiah } from '../lib/format'
 import { refreshStock } from '../hooks/usePurchases'
 
 const nowWib = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date())
@@ -29,7 +29,7 @@ export default function StockCountModal({ product, onClose }: { product: { id: n
         qc.invalidateQueries({ queryKey: ['stock-counts'], refetchType: 'active' }),
         qc.refetchQueries({ queryKey: ['stock-report'], type: 'active' }),
       ])
-      toast.success(`Hitung ulang ${product.name} tersimpan. ${Number(r.data.surplus_kg ?? 0) > 0 ? `Selisih lebih ${r.data.surplus_kg} kg (${rupiah(r.data.surplus_value ?? 0)}), tidak menambah stok.` : `Susut ${formatKgStr(r.data.diff_kg)} kg (${rupiah(r.data.loss_value)}).`}`); onClose()
+      toast.success(`Hitung ulang ${product.name} tersimpan. ${Number(r.data.surplus_kg ?? 0) > 0 ? `Selisih lebih ${formatKgStr(r.data.surplus_kg)} kg (${rupiah(r.data.surplus_value ?? 0)}), tidak menambah stok.` : `Susut ${formatKgStr(r.data.diff_kg)} kg (${rupiah(r.data.loss_value)}).`}`); onClose()
     } catch (e) { const r = formErrors(e); setErrs(r.fields); setGeneral(r.message); setConfirm(false) } finally { setBusy(false) }
   }
   return <Modal title={`Hitung ulang ${product.name}`} onClose={() => !busy && onClose()} footer={<div className="grid grid-cols-2 gap-2"><button onClick={onClose} className="rounded-xl border border-brand py-3 font-semibold text-brand">Batal</button><button onClick={() => confirm ? void submit() : setConfirm(true)} disabled={counted === null || busy} className="flex items-center justify-center gap-2 rounded-xl bg-brand py-3 font-semibold text-white disabled:opacity-40">{busy && <Loader2 size={16} className="animate-spin" />}{confirm ? 'Ya, simpan' : 'Lanjut'}</button></div>}>
