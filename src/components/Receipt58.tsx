@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { STORE } from '../config/store'
 import { formatReceiptDate, rupiah } from '../lib/format'
+import { formatKgStr } from '../lib/weight'
 import type { Receipt } from '../lib/types'
 
 const Dash = () => <div className="my-1 border-t border-dashed border-black" />
@@ -35,7 +36,7 @@ export default function Receipt58({ r, width = 58 }: { r: Receipt; width?: 58 | 
                 {r.items.map((i, k) => (
                     <div key={k}>
                         <p className="wrap-break-word">{i.product_name}</p>
-                        <div className="flex justify-between gap-2"><span>{parseFloat(i.weight_kg)}kg x {rupiah(i.price_per_kg)}/kg</span><span className="shrink-0 text-right">{rupiah(i.line_total)}</span></div>
+                        <div className="flex justify-between gap-2"><span>{formatKgStr(i.weight_kg)}kg x {rupiah(i.price_per_kg)}/kg</span><span className="shrink-0 text-right">{rupiah(i.line_total)}</span></div>
                     </div>
                 ))}
             </div>

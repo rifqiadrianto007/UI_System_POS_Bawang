@@ -41,8 +41,8 @@ describe("format", () => {
 
   it("berat sama dengan parseFloat di Receipt58", () => {
     expect(formatWeight("2.000")).toBe("2");
-    expect(formatWeight("0.250")).toBe("0.25");
-    expect(formatWeight(1.5)).toBe("1.5");
+    expect(formatWeight("0.250")).toBe("0,25");
+    expect(formatWeight(1.5)).toBe("1,5");
     expect(formatWeight("10.000")).toBe("10");
     expect(formatWeight("abc")).toBe("0");
   });

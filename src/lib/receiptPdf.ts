@@ -1,6 +1,7 @@
 import type { jsPDF } from 'jspdf'
 import { STORE } from '../config/store'
 import { formatReceiptDate, rupiah } from './format'
+import { formatKgStr } from './weight'
 import type { Receipt } from './types'
 
 // PDF struk lebar 58 mm, tinggi mengikuti isi (seperti PDF dari server pada umumnya).
@@ -35,7 +36,7 @@ function draw(doc: jsPDF, r: Receipt, W: 58 | 80): number {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8)
     const lines: string[] = doc.splitTextToSize(i.product_name, R - MX)
     lines.forEach((ln) => { y += lh(8); doc.text(ln, MX, y) })
-    row(`${parseFloat(i.weight_kg)}kg x ${rupiah(i.price_per_kg)}/kg`, rupiah(i.line_total), 7)
+    row(`${formatKgStr(i.weight_kg)}kg x ${rupiah(i.price_per_kg)}/kg`, rupiah(i.line_total), 7)
     y += 0.5
   })
   dash()
