@@ -8,8 +8,8 @@ import { refreshStock, useSuppliers } from '../hooks/usePurchases'
 import { api } from '../lib/api'
 import { todayWib } from '../lib/dates'
 import { formErrors } from '../lib/errors'
-import { formatKgStr, rupiah } from '../lib/format'
-import { gramsToKgString, parseKg } from '../lib/util'
+import { rupiah } from '../lib/format'
+import { formatKgStr, gramsToKgString, parseKg } from '../lib/weight'
 import type { Purchase } from '../lib/types'
 
 // Catat kulak (jenis, berat kotor, dan harga per kg).
