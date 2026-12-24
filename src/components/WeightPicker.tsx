@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import Modal from './Modal'
-import { formatKg } from '../lib/format'
-import { parseKg } from '../lib/util'
+import { formatKg, parseKg } from '../lib/weight'
 import type { Product } from '../lib/types'
 
 const CHIPS = [250, 500, 1000, 2000, 5000]

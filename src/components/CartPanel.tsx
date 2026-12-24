@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Banknote, Loader2, Minus, Plus, QrCode, ShoppingCart, Trash2 } from 'lucide-react'
-import { formatKg, formatKgStr, rupiah } from '../lib/format'
-import { kgStringToGrams, parseKg } from '../lib/util'
+import { rupiah } from '../lib/format'
+import { formatKg, formatKgStr, parseKg, toGrams } from '../lib/weight'
 import type { CartLine, Category, Method, Quote } from '../lib/types'
 
 interface Props {
@@ -58,7 +58,7 @@ export default function CartPanel(p: Props) {
         ) : (
           <ul className="space-y-2">
             {p.lines.map((l) => {
-              const q = p.quote?.items.find((i) => i.product_id === l.product.id && kgStringToGrams(i.weight_kg) === l.grams)
+              const q = p.quote?.items.find((i) => i.product_id === l.product.id && toGrams(i.weight_kg) === l.grams)
               return (
                 <li key={l.product.id} className="rounded-xl bg-surface p-3">
                   <div className="flex items-start justify-between gap-2">
